@@ -1,0 +1,15 @@
+# Dependencies
+node_modules/
+
+# Local runtime database (contains personal bookings & SMTP credentials)
+data/db.json
+data/*.tmp
+
+# Environment & secrets
+.env
+.env.*
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
