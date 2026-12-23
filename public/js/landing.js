@@ -155,13 +155,8 @@
           <div style="display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:10px;background:#ecfdf5;color:#065f46;font-size:12.5px;font-weight:600;">
             Calendar invite (.ics) emailed to jordan@example.com
           </div>
-          <div class="lp-demo-foot">
-            <span>Auto-play preview</span>
-            <button type="button" class="lp-replay-btn" id="lpReplayDemo">↻ Replay Demo</button>
-          </div>
         </div>
       `;
-      document.getElementById('lpReplayDemo')?.addEventListener('click', () => startDemoPlayback());
       return;
     }
 
@@ -200,10 +195,6 @@
             <button type="button" class="lp-btn lp-btn-primary" id="demoConfirmBtn">Confirm Appointment ✓</button>
           </div>
         `}
-        <div class="lp-demo-foot">
-          <span>${reduceMotion ? 'Interactive preview' : 'Auto-filling test preview — click anytime to explore'}</span>
-          <button type="button" class="lp-replay-btn" id="lpReplayDemo">↻ Replay</button>
-        </div>
       `;
     } else {
       demoShell.innerHTML = `
@@ -220,10 +211,6 @@
         <label style="font-size:12.5px;font-weight:600;color:#334155;display:block;margin-bottom:6px;">Time Slots (taken times grayed out)</label>
         <div class="fc-slots" style="margin-bottom:14px;">${slotsHtml}</div>
         <button type="button" class="lp-btn lp-btn-primary lp-full" id="demoConfirmBtn">Confirm Appointment ✓</button>
-        <div class="lp-demo-foot">
-          <span>${reduceMotion ? 'Interactive preview' : 'Auto-filling test preview — click anytime to explore'}</span>
-          <button type="button" class="lp-replay-btn" id="lpReplayDemo">↻ Replay</button>
-        </div>
       `;
     }
 
