@@ -104,17 +104,71 @@
     io.observe(el);
   });
 
-  // 4. Interactive Mini Live Demo (Multi-Step vs Single-Page)
+  // 4. Interactive Auto-Playing Mini Live Demo (Multi-Step vs Single-Page)
   const demoShell = document.getElementById('interactiveDemoShell');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let demoMode = 'multi';
   let demoStep = 0;
-  let demoSlot = '10:00 AM';
+  let demoSlot = '';
+  let demoConfirmed = false;
+  let demoRunId = 0;
+  let demoHasStarted = false;
+  let demoTimers = [];
 
-  function renderInteractiveDemo() {
+  function clearDemoTimers() {
+    demoTimers.forEach(id => clearTimeout(id));
+    demoTimers = [];
+  }
+
+  function demoSleep(ms, runId) {
+    return new Promise(resolve => {
+      const id = setTimeout(() => resolve(runId === demoRunId), ms);
+      demoTimers.push(id);
+    });
+  }
+
+  async function typeInto(el, text, runId, speed = 48) {
+    if (!el || runId !== demoRunId) return false;
+    el.classList.add('is-typing');
+    el.value = '';
+    for (let i = 1; i <= text.length; i++) {
+      el.value = text.slice(0, i);
+      const ok = await demoSleep(speed, runId);
+      if (!ok) return false;
+    }
+    el.classList.remove('is-typing');
+    return true;
+  }
+
+  function renderInteractiveDemo(prefilled = false) {
     if (!demoShell) return;
+    const fName = prefilled ? 'Jordan' : '';
+    const lName = prefilled ? 'Lee' : '';
+    const email = prefilled ? 'jordan@example.com' : '';
+
+    if (demoConfirmed) {
+      demoShell.innerHTML = `
+        <div class="lp-demo-confirm">
+          <div class="lp-demo-check">✓</div>
+          <h3 style="margin:0 0 6px;font-size:20px;">Appointment Confirmed!</h3>
+          <p style="margin:0 0 12px;font-size:13.5px;color:#64748b;">Ref: <strong>LMB-DEMO</strong> · Dec 25 at <strong>${demoSlot || '10:00 AM'}</strong></p>
+          <div style="display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:10px;background:#ecfdf5;color:#065f46;font-size:12.5px;font-weight:600;">
+            Calendar invite (.ics) emailed to jordan@example.com
+          </div>
+          <div class="lp-demo-foot">
+            <span>Auto-play preview</span>
+            <button type="button" class="lp-replay-btn" id="lpReplayDemo">↻ Replay Demo</button>
+          </div>
+        </div>
+      `;
+      document.getElementById('lpReplayDemo')?.addEventListener('click', () => startDemoPlayback());
+      return;
+    }
+
     const slotsHtml = ['9:00 AM', '9:30 AM', '10:00 AM', '10:30 AM', '11:00 AM', '11:30 AM'].map(t => {
       const taken = t === '9:30 AM' || t === '11:00 AM';
-      return `<button type="button" class="fc-slot ${taken ? 'booked' : demoSlot === t ? 'selected' : ''}" ${taken ? 'disabled' : `data-demo-slot="${t}"`} style="cursor:${taken ? 'not-allowed' : 'pointer'};background:${taken ? '#f1f5f9' : demoSlot === t ? '' : '#fff'};">${t}</button>`;
+      const active = !taken && demoSlot === t;
+      return `<button type="button" class="fc-slot ${taken ? 'booked' : active ? 'selected' : ''}" ${taken ? 'disabled' : `data-demo-slot="${t}"`} style="cursor:${taken ? 'not-allowed' : 'pointer'};background:${taken ? '#f1f5f9' : active ? '' : '#fff'};">${t}</button>`;
     }).join('');
 
     if (demoMode === 'multi') {
@@ -130,12 +184,12 @@
         </div>
         ${demoStep === 0 ? `
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
-            <div class="lp-field"><label>First Name *</label><input value="Jordan" readonly /></div>
-            <div class="lp-field"><label>Last Name *</label><input value="Lee" readonly /></div>
-            <div class="lp-field" style="grid-column:1/-1;"><label>Email *</label><input value="jordan@example.com" readonly /></div>
+            <div class="lp-field"><label>First Name *</label><input id="demoFirstName" value="${fName}" placeholder="First name" readonly /></div>
+            <div class="lp-field"><label>Last Name *</label><input id="demoLastName" value="${lName}" placeholder="Last name" readonly /></div>
+            <div class="lp-field" style="grid-column:1/-1;"><label>Email *</label><input id="demoEmail" value="${email}" placeholder="you@example.com" readonly /></div>
           </div>
           <div style="display:flex;justify-content:flex-end;">
-            <button type="button" class="lp-btn lp-btn-primary" data-dstep="1">Next: Pick Date &amp; Time →</button>
+            <button type="button" class="lp-btn lp-btn-primary" id="demoNextBtn" data-dstep="1">Next: Pick Date &amp; Time →</button>
           </div>
         ` : `
           <div class="lp-field" style="margin-bottom:12px;"><label>Date *</label><input type="date" value="2026-12-25" /></div>
@@ -143,9 +197,13 @@
           <div class="fc-slots" style="margin-bottom:16px;">${slotsHtml}</div>
           <div style="display:flex;justify-content:space-between;align-items:center;">
             <button type="button" class="lp-btn" style="background:#f1f5f9;color:#334155;" data-dstep="0">← Back</button>
-            <button type="button" class="lp-btn lp-btn-primary" data-open-auth="register">Try With Your Business →</button>
+            <button type="button" class="lp-btn lp-btn-primary" id="demoConfirmBtn">Confirm Appointment ✓</button>
           </div>
         `}
+        <div class="lp-demo-foot">
+          <span>${reduceMotion ? 'Interactive preview' : 'Auto-filling test preview — click anytime to explore'}</span>
+          <button type="button" class="lp-replay-btn" id="lpReplayDemo">↻ Replay</button>
+        </div>
       `;
     } else {
       demoShell.innerHTML = `
@@ -155,35 +213,116 @@
           <span class="fc-live-pill">LIVE</span>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
-          <div class="lp-field"><label>First Name *</label><input value="Jordan" readonly /></div>
-          <div class="lp-field"><label>Email *</label><input value="jordan@example.com" readonly /></div>
+          <div class="lp-field"><label>First Name *</label><input id="demoFirstName" value="${fName}" placeholder="First name" readonly /></div>
+          <div class="lp-field"><label>Last Name *</label><input id="demoLastName" value="${lName}" placeholder="Last name" readonly /></div>
+          <div class="lp-field" style="grid-column:1/-1;"><label>Email *</label><input id="demoEmail" value="${email}" placeholder="you@example.com" readonly /></div>
         </div>
-        <label style="font-size:12.5px;font-weight:600;color:#334155;display:block;margin-bottom:6px;">Time Slots</label>
+        <label style="font-size:12.5px;font-weight:600;color:#334155;display:block;margin-bottom:6px;">Time Slots (taken times grayed out)</label>
         <div class="fc-slots" style="margin-bottom:14px;">${slotsHtml}</div>
-        <button type="button" class="lp-btn lp-btn-primary lp-full" data-open-auth="register">Build Your Own Form →</button>
+        <button type="button" class="lp-btn lp-btn-primary lp-full" id="demoConfirmBtn">Confirm Appointment ✓</button>
+        <div class="lp-demo-foot">
+          <span>${reduceMotion ? 'Interactive preview' : 'Auto-filling test preview — click anytime to explore'}</span>
+          <button type="button" class="lp-replay-btn" id="lpReplayDemo">↻ Replay</button>
+        </div>
       `;
     }
 
     demoShell.querySelectorAll('[data-dstep]').forEach(el => {
-      el.addEventListener('click', () => { demoStep = Number(el.dataset.dstep); renderInteractiveDemo(); });
+      el.addEventListener('click', () => {
+        demoRunId += 1;
+        clearDemoTimers();
+        demoStep = Number(el.dataset.dstep);
+        demoConfirmed = false;
+        renderInteractiveDemo(true);
+      });
     });
     demoShell.querySelectorAll('[data-demo-slot]').forEach(el => {
-      el.addEventListener('click', () => { demoSlot = el.dataset.demoSlot; renderInteractiveDemo(); });
+      el.addEventListener('click', () => {
+        demoRunId += 1;
+        clearDemoTimers();
+        demoSlot = el.dataset.demoSlot;
+        renderInteractiveDemo(true);
+      });
     });
-    demoShell.querySelectorAll('[data-open-auth]').forEach(el => {
-      el.addEventListener('click', () => openAuthModal(el.dataset.openAuth));
+    document.getElementById('demoConfirmBtn')?.addEventListener('click', () => {
+      demoRunId += 1;
+      clearDemoTimers();
+      if (!demoSlot) demoSlot = '10:00 AM';
+      demoConfirmed = true;
+      renderInteractiveDemo(true);
     });
+    document.getElementById('lpReplayDemo')?.addEventListener('click', () => startDemoPlayback());
+  }
+
+  async function startDemoPlayback() {
+    demoRunId += 1;
+    const runId = demoRunId;
+    clearDemoTimers();
+    demoStep = 0;
+    demoSlot = '';
+    demoConfirmed = false;
+
+    if (reduceMotion) {
+      demoSlot = '10:00 AM';
+      renderInteractiveDemo(true);
+      return;
+    }
+
+    renderInteractiveDemo(false);
+    if (!(await demoSleep(350, runId))) return;
+
+    if (!(await typeInto(document.getElementById('demoFirstName'), 'Jordan', runId, 55))) return;
+    if (!(await demoSleep(140, runId))) return;
+    if (!(await typeInto(document.getElementById('demoLastName'), 'Lee', runId, 60))) return;
+    if (!(await demoSleep(140, runId))) return;
+    if (!(await typeInto(document.getElementById('demoEmail'), 'jordan@example.com', runId, 38))) return;
+    if (!(await demoSleep(380, runId))) return;
+
+    if (demoMode === 'multi') {
+      const nextBtn = document.getElementById('demoNextBtn');
+      if (nextBtn) nextBtn.classList.add('lp-demo-btn-pulse');
+      if (!(await demoSleep(320, runId))) return;
+      demoStep = 1;
+      renderInteractiveDemo(true);
+      if (!(await demoSleep(480, runId))) return;
+    }
+
+    demoSlot = '10:00 AM';
+    renderInteractiveDemo(true);
+    if (!(await demoSleep(680, runId))) return;
+
+    const confirmBtn = document.getElementById('demoConfirmBtn');
+    if (confirmBtn) confirmBtn.classList.add('lp-demo-btn-pulse');
+    if (!(await demoSleep(340, runId))) return;
+
+    demoConfirmed = true;
+    renderInteractiveDemo(true);
+
+    // Gently loop preview after pause
+    if (!(await demoSleep(3800, runId))) return;
+    startDemoPlayback();
   }
 
   document.querySelectorAll('[data-demo-mode]').forEach(btn => {
     btn.addEventListener('click', () => {
       demoMode = btn.dataset.demoMode;
-      demoStep = 0;
       document.querySelectorAll('[data-demo-mode]').forEach(b => b.classList.toggle('active', b === btn));
-      renderInteractiveDemo();
+      startDemoPlayback();
     });
   });
-  renderInteractiveDemo();
+
+  // Render initial state & auto-play when user scrolls into view!
+  renderInteractiveDemo(false);
+  if (demoShell) {
+    const demoObserver = new IntersectionObserver((entries) => {
+      if (entries.some(e => e.isIntersecting) && !demoHasStarted) {
+        demoHasStarted = true;
+        startDemoPlayback();
+        demoObserver.disconnect();
+      }
+    }, { threshold: 0.35 });
+    demoObserver.observe(demoShell);
+  }
 
   // 5. Inline Auth Tabs
   function syncTabGroup(mode, tabsSel, gliderId, regId, logId) {
