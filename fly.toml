@@ -1,4 +1,10 @@
-primary_region = 'bom'
+# fly.toml app configuration file generated for letmebook on 2026-12-23T22:43:10Z
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
+
+app = 'letmebook'
+primary_region = 'sin'
 
 [build]
   dockerfile = 'Dockerfile'
