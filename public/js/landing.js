@@ -67,11 +67,28 @@
     requestAnimationFrame(tick);
   }
 
-  // 2. Sticky Navbar Scroll Effect
+  // 2. Sticky Navbar Scroll-Morph + Active Section Pill Spy
   const nav = document.getElementById('lpNav');
-  window.addEventListener('scroll', () => {
-    if (nav) nav.classList.toggle('scrolled', window.scrollY > 24);
-  });
+  const navAnchors = [...document.querySelectorAll('.lp-links a[href^="#"]')];
+  const watchedSections = navAnchors
+    .map(a => ({ a, sec: document.querySelector(a.getAttribute('href')) }))
+    .filter(x => x.sec);
+
+  function syncNavOnScroll() {
+    const y = window.scrollY;
+    if (nav) nav.classList.toggle('scrolled', y > 36);
+
+    let activeHref = '';
+    for (const { a, sec } of watchedSections) {
+      const top = sec.offsetTop - 160;
+      if (y >= top) activeHref = a.getAttribute('href');
+    }
+    navAnchors.forEach(a => {
+      a.classList.toggle('active-pill', Boolean(activeHref) && a.getAttribute('href') === activeHref);
+    });
+  }
+  window.addEventListener('scroll', syncNavOnScroll, { passive: true });
+  syncNavOnScroll();
 
   // 3. Scroll-Reveal Choreography
   const io = new IntersectionObserver((entries) => {

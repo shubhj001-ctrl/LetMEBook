@@ -59,24 +59,53 @@ body {
   to { transform: translate(35px, 28px) scale(1.08); }
 }
 
-/* Navbar */
+/* Navbar with Scroll-Morph Choreography */
 .lp-nav {
   position: sticky;
   top: 0;
   z-index: 40;
-  padding: 14px 0;
+  padding: 16px 0;
   background: rgba(7, 11, 34, 0.72);
   backdrop-filter: blur(18px);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  transition: background 0.25s ease, box-shadow 0.25s ease;
+  transition: padding 0.55s var(--ease-spring), background 0.45s ease, box-shadow 0.45s ease, border-color 0.45s ease;
 }
 .lp-nav.scrolled {
-  background: rgba(7, 11, 34, 0.92);
-  box-shadow: 0 10px 30px rgba(7, 11, 34, 0.28);
+  padding: 12px 0;
+  background: rgba(6, 10, 30, 0.94);
+  border-bottom-color: rgba(118, 125, 242, 0.28);
+  box-shadow: 0 14px 42px rgba(4, 7, 22, 0.48);
 }
-.lp-nav-inner { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
-.lp-brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; }
-.lp-brand-logo { width: 38px; height: 38px; border-radius: 11px; object-fit: cover; box-shadow: 0 6px 18px rgba(79, 70, 229, 0.42); }
+
+.lp-nav-inner {
+  max-width: 1200px;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  transition: max-width 0.65s var(--ease-spring), padding 0.65s var(--ease-spring);
+}
+.lp-nav.scrolled .lp-nav-inner {
+  max-width: 100%;
+  padding: 0 36px;
+}
+
+.lp-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  flex-shrink: 0;
+  transition: transform 0.6s var(--ease-spring), filter 0.4s ease;
+}
+.lp-nav.scrolled .lp-brand {
+  transform: scale(1.04) translateX(-4px);
+  filter: drop-shadow(0 0 14px rgba(118, 125, 242, 0.28));
+}
+
+.lp-brand-logo { width: 38px; height: 38px; border-radius: 11px; object-fit: cover; box-shadow: 0 6px 18px rgba(79, 70, 229, 0.42); transition: transform 0.5s var(--ease-pop); }
+.lp-nav.scrolled .lp-brand-logo { transform: rotate(-3deg); }
 .lp-wordmark {
   font-family: 'Climate Crisis', sans-serif;
   font-weight: 300;
@@ -87,16 +116,68 @@ body {
 }
 .lp-wordmark span { color: var(--periwinkle); }
 
-.lp-links { display: flex; gap: 26px; }
+/* Center Nav Tabs -> Morph into BIG Glass Pill Dock on Scroll */
+.lp-links {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 0;
+  border-radius: 999px;
+  background: transparent;
+  border: 1px solid transparent;
+  transition: gap 0.55s var(--ease-spring), padding 0.55s var(--ease-spring), background 0.5s ease, border-color 0.5s ease, box-shadow 0.5s ease, transform 0.55s var(--ease-spring);
+}
+.lp-nav.scrolled .lp-links {
+  gap: 8px;
+  padding: 6px;
+  background: rgba(255, 255, 255, 0.075);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 12px 30px rgba(3, 6, 20, 0.35);
+  transform: scale(1.03);
+}
+
 .lp-links a {
-  color: rgba(226, 232, 240, 0.82);
+  color: rgba(226, 232, 240, 0.84);
   text-decoration: none;
   font-size: 13.5px;
-  font-weight: 500;
-  transition: color 0.18s ease;
+  font-weight: 600;
+  padding: 6px 4px;
+  border-radius: 999px;
+  white-space: nowrap;
+  transition: padding 0.52s var(--ease-spring), font-size 0.52s var(--ease-spring), background 0.3s ease, color 0.25s ease, box-shadow 0.3s ease, transform 0.25s var(--ease-pop);
 }
 .lp-links a:hover { color: #fff; }
-.lp-nav-actions { display: flex; align-items: center; gap: 10px; }
+
+.lp-nav.scrolled .lp-links a {
+  padding: 11px 22px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: rgba(241, 245, 249, 0.9);
+  background: rgba(255, 255, 255, 0.04);
+}
+.lp-nav.scrolled .lp-links a:hover {
+  background: rgba(118, 125, 242, 0.26);
+  color: #fff;
+  transform: translateY(-1px);
+}
+.lp-nav.scrolled .lp-links a.active-pill {
+  background: linear-gradient(135deg, #4f46e5 0%, #767DF2 100%);
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(118, 125, 242, 0.42);
+}
+
+/* Right Auth Actions -> Slide to Extreme Right with crisp elevation */
+.lp-nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  transition: transform 0.6s var(--ease-spring), gap 0.5s var(--ease-spring);
+}
+.lp-nav.scrolled .lp-nav-actions {
+  transform: translateX(4px) scale(1.03);
+  gap: 12px;
+}
 
 /* Buttons */
 .lp-btn {
