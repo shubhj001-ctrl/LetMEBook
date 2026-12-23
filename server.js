@@ -43,13 +43,12 @@ function migrateDb(parsed) {
     return createSeedDatabase();
   }
   if ((parsed.version || 1) < 2) {
-    // Smoothly upgrade v1 seed db to v2 with LetMEBook forms, notifications & CRM fields
-    const fresh = createSeedDatabase();
-    return fresh;
+    return createSeedDatabase();
   }
   if (!Array.isArray(parsed.forms)) parsed.forms = [];
   if (!Array.isArray(parsed.notificationLogs)) parsed.notificationLogs = [];
   if (!Array.isArray(parsed.activityLog)) parsed.activityLog = [];
+  if (!Array.isArray(parsed.users)) parsed.users = [];
   return parsed;
 }
 
@@ -560,6 +559,69 @@ async function sendRealInviteIfConfigured(business, booking, service, subject, t
   }
 }
 
+const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(String(password), salt, 64).toString('hex');
+  return `${salt}:${hash}`;
+}
+
+function verifyPassword(password, stored) {
+  if (!stored || !stored.includes(':')) return false;
+  const [salt, keyHex] = stored.split(':');
+  const derived = crypto.scryptSync(String(password), salt, 64);
+  const keyBuf = Buffer.from(keyHex, 'hex');
+  return derived.length === keyBuf.length && crypto.timingSafeEqual(derived, keyBuf);
+}
+
+function createSessionToken(userId) {
+  const payload = Buffer.from(JSON.stringify({ uid: userId, iat: Date.now() })).toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function parseCookies(req) {
+  const out = {};
+  const raw = String(req.headers.cookie || '');
+  raw.split(';').forEach(part => {
+    const idx = part.indexOf('=');
+    if (idx === -1) return;
+    const k = part.slice(0, idx).trim();
+    const v = part.slice(idx + 1).trim();
+    if (k) out[k] = decodeURIComponent(v);
+  });
+  return out;
+}
+
+function getAuthenticatedUser(req) {
+  const token = parseCookies(req).lmb_session;
+  if (!token || !token.includes('.')) return null;
+  const [payload, sig] = token.split('.');
+  const expected = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  if (sig !== expected) return null;
+  try {
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!data.uid) return null;
+    const user = (db.users || []).find(u => u.id === data.uid);
+    return user || null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function sendJsonWithCookie(res, status, data, cookieHeader) {
+  setCorsHeaders(res);
+  const headers = { 'Content-Type': 'application/json; charset=utf-8' };
+  if (cookieHeader) headers['Set-Cookie'] = cookieHeader;
+  res.writeHead(status, headers);
+  res.end(JSON.stringify(data));
+}
+
+function publicUser(u) {
+  return { id: u.id, name: u.name, email: u.email, businessName: u.businessName || '', createdAt: u.createdAt };
+}
+
 async function handleApi(req, res, urlObj) {
   const pathname = urlObj.pathname;
   const method = req.method;
@@ -583,6 +645,101 @@ async function handleApi(req, res, urlObj) {
   try {
     if (pathname === '/api/health' && method === 'GET') {
       return sendJson(res, 200, { ok: true, service: 'LetMEBook API', version: '2.0.0', timestamp: new Date().toISOString() });
+    }
+
+    // ==================== AUTH ENDPOINTS ====================
+    if (pathname === '/api/auth/me' && method === 'GET') {
+      const user = getAuthenticatedUser(req);
+      if (!user) return sendError(res, 401, 'Not signed in.');
+      return sendJson(res, 200, { user: publicUser(user) });
+    }
+
+    if (pathname === '/api/auth/register' && method === 'POST') {
+      const body = await readJsonBody(req);
+      const name = String(body.name || '').trim();
+      const email = String(body.email || '').trim().toLowerCase();
+      const password = String(body.password || '');
+      const businessName = String(body.businessName || '').trim();
+
+      if (!name) return sendError(res, 400, 'Full name is required.');
+      if (!email || !email.includes('@')) return sendError(res, 400, 'A valid email address is required.');
+      if (password.length < 6) return sendError(res, 400, 'Password must be at least 6 characters.');
+      if (!Array.isArray(db.users)) db.users = [];
+      if (db.users.some(u => u.email === email)) {
+        return sendError(res, 409, 'An account with this email already exists. Please log in instead.');
+      }
+
+      const user = {
+        id: `usr-${crypto.randomBytes(4).toString('hex')}`,
+        name,
+        email,
+        businessName,
+        passwordHash: hashPassword(password),
+        createdAt: new Date().toISOString()
+      };
+      db.users.push(user);
+
+      // If businessName provided and doesn't exist yet, create a starter business profile automatically!
+      let createdBiz = null;
+      if (businessName) {
+        const baseSlug = slugify(businessName);
+        let slug = baseSlug;
+        let c = 2;
+        while (db.businesses.some(b => b.slug === slug)) slug = `${baseSlug}-${c++}`;
+        const tpl = BUSINESS_TEMPLATES[2];
+        createdBiz = {
+          id: `biz-${crypto.randomBytes(4).toString('hex')}`,
+          slug,
+          name: businessName,
+          category: tpl.id,
+          ownerName: name,
+          ownerEmail: email,
+          phone: '',
+          website: '',
+          tagline: `Book an appointment with ${businessName}`,
+          brandColor: '#4f46e5',
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+          location: 'Online / In-Person',
+          slotStepMin: 30,
+          minNoticeMin: 30,
+          maxAdvanceDays: 45,
+          autoAssignStrategy: 'least_loaded',
+          autoFixOnSubmit: true,
+          weeklyHours: JSON.parse(JSON.stringify(standardWeek())),
+          blackoutDates: [],
+          services: [{ id: `srv-${crypto.randomBytes(3).toString('hex')}`, name: 'General Appointment', durationMin: 30, bufferBeforeMin: 0, bufferAfterMin: 5, price: 0, color: '#4f46e5', mode: 'in_person', description: '', staffIds: [] }],
+          staff: [{ id: `st-${crypto.randomBytes(3).toString('hex')}`, name, role: 'Owner', color: '#4f46e5', active: true }],
+          intakeFields: [],
+          notifications: defaultNotifications(email, ''),
+          createdAt: new Date().toISOString()
+        };
+        db.businesses.push(createdBiz);
+        logActivity(createdBiz.id, 'business_created', `Account registered for "${businessName}" by ${name}.`);
+      }
+
+      saveDb(db);
+      const token = createSessionToken(user.id);
+      const cookie = `lmb_session=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800`;
+      return sendJsonWithCookie(res, 201, { user: publicUser(user), business: createdBiz, redirect: '/app' }, cookie);
+    }
+
+    if (pathname === '/api/auth/login' && method === 'POST') {
+      const body = await readJsonBody(req);
+      const email = String(body.email || '').trim().toLowerCase();
+      const password = String(body.password || '');
+      if (!email || !password) return sendError(res, 400, 'Email and password are required.');
+      const user = (db.users || []).find(u => u.email === email);
+      if (!user || !verifyPassword(password, user.passwordHash)) {
+        return sendError(res, 401, 'Invalid email or password.');
+      }
+      const token = createSessionToken(user.id);
+      const cookie = `lmb_session=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800`;
+      return sendJsonWithCookie(res, 200, { user: publicUser(user), redirect: '/app' }, cookie);
+    }
+
+    if (pathname === '/api/auth/logout' && method === 'POST') {
+      const cookie = 'lmb_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0';
+      return sendJsonWithCookie(res, 200, { ok: true }, cookie);
     }
 
     // Live Demo Site config (which form is enabled on /demo-site)
@@ -1509,7 +1666,10 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  if (pathname === '/' || pathname === '/index.html' || pathname === '/admin') {
+  if (pathname === '/' || pathname === '/landing' || pathname === '/home') {
+    return serveFile(res, path.join(PUBLIC_DIR, 'landing.html'));
+  }
+  if (pathname === '/app' || pathname === '/app/' || pathname === '/studio' || pathname === '/dashboard' || pathname === '/index.html' || pathname === '/admin') {
     return serveFile(res, path.join(PUBLIC_DIR, 'index.html'));
   }
   if (pathname.startsWith('/book/') || pathname === '/book') {

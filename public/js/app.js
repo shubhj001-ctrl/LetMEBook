@@ -2344,5 +2344,20 @@
   document.getElementById('drawerCloseBtn').addEventListener('click', closeDrawer);
   drawerBackdrop.addEventListener('click', (e) => { if (e.target === drawerBackdrop) closeDrawer(); });
 
+  document.getElementById('btnSignOut')?.addEventListener('click', async () => {
+    await api.post('/api/auth/logout', {});
+    window.location.href = '/';
+  });
+
+  // Show signed-in user info if logged in
+  fetch('/api/auth/me').then(r => r.ok ? r.json() : null).then(d => {
+    if (d && d.user) {
+      const btn = document.getElementById('btnSignOut');
+      const lbl = document.getElementById('signOutLabel');
+      if (btn) btn.classList.remove('hidden');
+      if (lbl) lbl.textContent = `Sign Out (${d.user.name})`;
+    }
+  }).catch(() => {});
+
   bootstrap();
 })();
