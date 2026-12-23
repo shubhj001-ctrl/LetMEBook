@@ -1,14 +1,24 @@
-/* SlotFlow shared browser helpers */
+/* LetMEBook shared browser helpers */
+window.LETMEBOOK_API_BASE = (function () {
+  const h = window.location.hostname;
+  if (h === 'localhost' || h === '127.0.0.1') return '';
+  return 'https://letmebook-api.onrender.com';
+})();
+
 window.SlotFlowAPI = (function () {
   async function request(url, options = {}) {
+    const fullUrl = (url.startsWith('/') && window.LETMEBOOK_API_BASE)
+      ? `${window.LETMEBOOK_API_BASE}${url}`
+      : url;
     const opts = {
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
       ...options
     };
     if (opts.body && typeof opts.body === 'object') {
       opts.body = JSON.stringify(opts.body);
     }
-    const res = await fetch(url, opts);
+    const res = await fetch(fullUrl, opts);
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       const err = new Error(data.error || `Request failed (${res.status})`);

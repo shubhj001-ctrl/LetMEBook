@@ -2425,7 +2425,8 @@ document.getElementById('lmb-form-${esc(form.id)}').addEventListener('submit', a
   });
 
   // Show signed-in user info if logged in
-  fetch('/api/auth/me').then(r => r.ok ? r.json() : null).then(d => {
+  const _apiBase = window.LETMEBOOK_API_BASE || '';
+  fetch(`${_apiBase}/api/auth/me`, { credentials: 'include' }).then(r => r.ok ? r.json() : null).then(d => {
     if (d && d.user) {
       const btn = document.getElementById('btnSignOut');
       const lbl = document.getElementById('signOutLabel');

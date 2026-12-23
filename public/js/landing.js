@@ -239,9 +239,14 @@
       const payload = {};
       fd.forEach((v, k) => { payload[k] = v; });
 
+      const apiBase = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+        ? ''
+        : 'https://letmebook-api.onrender.com';
+
       try {
-        const res = await fetch(endpoint, {
+        const res = await fetch(`${apiBase}${endpoint}`, {
           method: 'POST',
+          credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });

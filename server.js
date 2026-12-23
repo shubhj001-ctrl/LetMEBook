@@ -225,21 +225,39 @@ function findBusiness(idOrSlug) {
   return db.businesses.find(b => b.id === decoded || b.slug === decoded) || null;
 }
 
-function setCorsHeaders(res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+function setCorsHeaders(res, req) {
+  const origin = req && req.headers && req.headers.origin;
+  if (origin) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+    res.setHeader('Vary', 'Origin');
+  } else {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+  }
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-LetMEBook-Source');
   res.setHeader('Access-Control-Max-Age', '86400');
 }
 
+function buildSessionCookie(req, value, maxAgeSec) {
+  const isHttps = String(req.headers['x-forwarded-proto'] || '').toLowerCase() === 'https'
+    || (req.socket && req.socket.encrypted);
+  const attrs = isHttps
+    ? 'Path=/; HttpOnly; SameSite=None; Secure'
+    : 'Path=/; HttpOnly; SameSite=Lax';
+  return `lmb_session=${value}; ${attrs}; Max-Age=${maxAgeSec}`;
+}
+
 function sendJson(res, status, data) {
-  setCorsHeaders(res);
+  if (!res.getHeader('Access-Control-Allow-Origin')) {
+    setCorsHeaders(res);
+  }
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
   res.end(JSON.stringify(data));
 }
 
-function sendError(res, status, message, extra = {}) {
-  sendJson(res, status, { error: message, ...extra });
+function sendError(res, status, message, extra = {}, req) {
+  sendJson(res, status, { error: message, ...extra }, req);
 }
 
 function readJsonBody(req) {
@@ -610,8 +628,8 @@ function getAuthenticatedUser(req) {
   }
 }
 
-function sendJsonWithCookie(res, status, data, cookieHeader) {
-  setCorsHeaders(res);
+function sendJsonWithCookie(res, status, data, cookieHeader, req) {
+  setCorsHeaders(res, req);
   const headers = { 'Content-Type': 'application/json; charset=utf-8' };
   if (cookieHeader) headers['Set-Cookie'] = cookieHeader;
   res.writeHead(status, headers);
@@ -625,9 +643,9 @@ function publicUser(u) {
 async function handleApi(req, res, urlObj) {
   const pathname = urlObj.pathname;
   const method = req.method;
+  setCorsHeaders(res, req);
 
   if (method === 'OPTIONS') {
-    setCorsHeaders(res);
     res.writeHead(204);
     res.end();
     return;
@@ -719,27 +737,27 @@ async function handleApi(req, res, urlObj) {
 
       saveDb(db);
       const token = createSessionToken(user.id);
-      const cookie = `lmb_session=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800`;
-      return sendJsonWithCookie(res, 201, { user: publicUser(user), business: createdBiz, redirect: '/app' }, cookie);
+      const cookie = buildSessionCookie(req, encodeURIComponent(token), 604800);
+      return sendJsonWithCookie(res, 201, { user: publicUser(user), business: createdBiz, redirect: '/app' }, cookie, req);
     }
 
     if (pathname === '/api/auth/login' && method === 'POST') {
       const body = await readJsonBody(req);
       const email = String(body.email || '').trim().toLowerCase();
       const password = String(body.password || '');
-      if (!email || !password) return sendError(res, 400, 'Email and password are required.');
+      if (!email || !password) return sendError(res, 400, 'Email and password are required.', {}, req);
       const user = (db.users || []).find(u => u.email === email);
       if (!user || !verifyPassword(password, user.passwordHash)) {
-        return sendError(res, 401, 'Invalid email or password.');
+        return sendError(res, 401, 'Invalid email or password.', {}, req);
       }
       const token = createSessionToken(user.id);
-      const cookie = `lmb_session=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800`;
-      return sendJsonWithCookie(res, 200, { user: publicUser(user), redirect: '/app' }, cookie);
+      const cookie = buildSessionCookie(req, encodeURIComponent(token), 604800);
+      return sendJsonWithCookie(res, 200, { user: publicUser(user), redirect: '/app' }, cookie, req);
     }
 
     if (pathname === '/api/auth/logout' && method === 'POST') {
-      const cookie = 'lmb_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0';
-      return sendJsonWithCookie(res, 200, { ok: true }, cookie);
+      const cookie = buildSessionCookie(req, '', 0);
+      return sendJsonWithCookie(res, 200, { ok: true }, cookie, req);
     }
 
     // Live Demo Site config (which form is enabled on /demo-site)
