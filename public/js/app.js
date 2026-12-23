@@ -693,6 +693,63 @@
   }
 
   // ==================== VIEW 2: FORM BUILDER ====================
+  function generateStandaloneFormHtml(form, biz, origin) {
+    const brand = biz.brandColor || '#4f46e5';
+    const fieldsHtml = (form.fields || []).map(fl => {
+      const req = fl.required ? ' required' : '';
+      const star = fl.required ? ' *' : '';
+      const label = esc(fl.label || fl.key);
+      const key = esc(fl.key || 'field');
+      const ph = esc(fl.placeholder || '');
+      if (fl.type === 'textarea') {
+        return `    <div style="grid-column:1/-1;">\n      <label style="display:block;font-size:13px;font-weight:600;margin-bottom:5px;">${label}${star}</label>\n      <textarea name="${key}" rows="3" placeholder="${ph}"${req} style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;"></textarea>\n    </div>`;
+      }
+      if (fl.type === 'select') {
+        const opts = (fl.options || []).map(o => `        <option value="${esc(o)}">${esc(o)}</option>`).join('\n');
+        return `    <div>\n      <label style="display:block;font-size:13px;font-weight:600;margin-bottom:5px;">${label}${star}</label>\n      <select name="${key}"${req} style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;background:#fff;">\n        <option value="">Select...</option>\n${opts}\n      </select>\n    </div>`;
+      }
+      if (fl.type === 'checkbox') {
+        return `    <div style="grid-column:1/-1;">\n      <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;">\n        <input type="checkbox" name="${key}"${req} /> ${label}${star}\n      </label>\n    </div>`;
+      }
+      const inpType = fl.type === 'service' ? 'text' : esc(fl.type || 'text');
+      return `    <div>\n      <label style="display:block;font-size:13px;font-weight:600;margin-bottom:5px;">${label}${star}</label>\n      <input type="${inpType}" name="${key}" placeholder="${ph}"${req} style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;" />\n    </div>`;
+    }).join('\n');
+
+    return `<div style="max-width:560px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;background:#fff;font-family:system-ui,-apple-system,sans-serif;color:#0f172a;">
+  <h3 style="margin:0 0 6px;font-size:20px;">${esc(form.heading || form.name)}</h3>
+  <p style="margin:0 0 18px;font-size:13.5px;color:#64748b;">${esc(form.subheading || '')}</p>
+  <form id="lmb-form-${esc(form.id)}" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+${fieldsHtml}
+    <div style="grid-column:1/-1;margin-top:6px;">
+      <button type="submit" style="width:100%;border:0;border-radius:10px;padding:12px 18px;background:${esc(brand)};color:#fff;font-weight:600;font-size:14px;cursor:pointer;">${esc(form.submitLabel || 'Confirm & Book')}</button>
+    </div>
+  </form>
+  <div id="lmb-msg-${esc(form.id)}" style="margin-top:12px;font-size:13.5px;"></div>
+</div>
+<script>
+document.getElementById('lmb-form-${esc(form.id)}').addEventListener('submit', async function (e) {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const payload = { formId: '${esc(form.id)}', source: 'standalone_html', hostUrl: location.href, autoFixIfUnavailable: ${form.autoFixIfUnavailable !== false} };
+  fd.forEach((v, k) => payload[k] = v);
+  const box = document.getElementById('lmb-msg-${esc(form.id)}');
+  try {
+    const res = await fetch('${origin}/api/businesses/${encodeURIComponent(biz.slug)}/book', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Could not submit.');
+    e.target.style.display = 'none';
+    box.style.cssText = 'margin-top:12px;padding:12px;border-radius:10px;background:#ecfdf5;color:#065f46;font-size:13.5px;';
+    box.textContent = 'Confirmed (' + data.booking.code + ') — ' + data.booking.date + ' at ' + data.booking.startTime;
+  } catch (err) {
+    box.style.cssText = 'margin-top:12px;padding:12px;border-radius:10px;background:#fef2f2;color:#991b1b;font-size:13.5px;';
+    box.textContent = err.message;
+  }
+});
+</script>`;
+  }
+
   function renderForms() {
     const biz = activeBiz();
     const origin = window.location.origin;
@@ -708,7 +765,11 @@
 
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:18px;">
         ${state.forms.length === 0 ? `<div class="empty-state">No forms yet. Create your first embeddable form!</div>` : state.forms.map(f => {
+          const mode = (state.formSnippetMode && state.formSnippetMode[f.id]) || 'embed';
           const embedSnippet = `<div data-letmebook-form-id="${f.id}"></div>\n<script src="${origin}/embed.js"></script>`;
+          const iframeSnippet = `<iframe src="${origin}/book/${encodeURIComponent(biz.slug)}?form=${encodeURIComponent(f.id)}&embed=inline" style="width:100%;height:680px;border:0;border-radius:16px;" title="${esc(f.name)}"></iframe>`;
+          const rawHtmlSnippet = generateStandaloneFormHtml(f, biz, origin);
+          const activeSnippet = mode === 'iframe' ? iframeSnippet : mode === 'html' ? rawHtmlSnippet : embedSnippet;
           const comp = f.computed || { views: f.stats?.views || 0, submissions: f.stats?.submissions || 0, conversionRate: 0 };
           return `
             <div class="form-builder-card">
@@ -741,8 +802,15 @@
               </div>
 
               <div>
-                <div style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;margin-bottom:5px;">1-Line Website Embed Code</div>
-                <div class="code-box" style="font-size:11.5px;padding:11px;">${esc(embedSnippet)}<button type="button" class="copy-btn" data-copy-snippet="${esc(embedSnippet)}">Copy</button></div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <div style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;">Copy Code</div>
+                  <div class="snippet-tabs">
+                    <button type="button" class="snippet-tab ${mode === 'embed' ? 'active' : ''}" data-snip-form="${esc(f.id)}" data-snip-mode="embed">Embed (JS)</button>
+                    <button type="button" class="snippet-tab ${mode === 'iframe' ? 'active' : ''}" data-snip-form="${esc(f.id)}" data-snip-mode="iframe">Iframe</button>
+                    <button type="button" class="snippet-tab ${mode === 'html' ? 'active' : ''}" data-snip-form="${esc(f.id)}" data-snip-mode="html">Exact HTML Form</button>
+                  </div>
+                </div>
+                <div class="code-box" style="font-size:11px;padding:11px;max-height:${mode === 'html' ? '155px' : '90px'};overflow:auto;">${esc(activeSnippet)}<button type="button" class="copy-btn" data-copy-snippet="${esc(activeSnippet)}">Copy</button></div>
               </div>
 
               <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -777,6 +845,13 @@
           await refreshActiveData();
           renderForms();
         } catch (err) { toast(err.message, 'error'); }
+      });
+    });
+    mainContent.querySelectorAll('[data-snip-form]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!state.formSnippetMode) state.formSnippetMode = {};
+        state.formSnippetMode[btn.dataset.snipForm] = btn.dataset.snipMode;
+        renderForms();
       });
     });
     mainContent.querySelectorAll('[data-demo-toggle]').forEach(inp => {
