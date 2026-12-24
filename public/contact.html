@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Contact Us — LetMEBook</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Climate+Crisis&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/pages.css" />
+</head>
+<body>
+  <header class="pg-nav">
+    <div class="pg-container pg-nav-inner">
+      <a href="/" class="pg-brand">
+        <img src="/assets/icons/brand-3d.jpg" alt="LetMEBook" />
+        <span class="pg-wordmark">Let<span>ME</span>Book</span>
+      </a>
+      <nav class="pg-links" aria-label="Site navigation">
+        <a href="/">Home</a>
+        <a href="/about">About</a>
+        <a href="/contact" class="active">Contact</a>
+        <a href="/privacy">Privacy Policy</a>
+      </nav>
+      <a href="/#register" class="pg-btn pg-btn-primary">Start Free →</a>
+    </div>
+  </header>
+
+  <section class="pg-hero">
+    <div class="pg-container">
+      <span class="pg-tag">Get in Touch</span>
+      <h1>Contact Us</h1>
+      <p>Have a question about embeds, SMTP calendar invites, custom setups, or your account? Send us a message and we'll get right back to you.</p>
+    </div>
+  </section>
+
+  <main class="pg-main">
+    <div class="pg-card">
+      <div class="pg-contact-grid">
+        <div>
+          <h2 style="margin:0 0 8px;font-size:22px;letter-spacing:-0.02em;">We're here to help</h2>
+          <p style="margin:0 0 20px;font-size:14px;color:var(--muted);line-height:1.6;">Whether you're launching your first multi-step booking form or integrating LetMEBook across multiple client websites, reach out anytime.</p>
+
+          <div class="pg-info-item">
+            <div class="pg-info-ico">✉️</div>
+            <div><strong>Email Support</strong><span>support@letmebook.app</span></div>
+          </div>
+          <div class="pg-info-item">
+            <div class="pg-info-ico">⏱️</div>
+            <div><strong>Typical Response Time</strong><span>Within 24 hours, Monday – Saturday</span></div>
+          </div>
+          <div class="pg-info-item">
+            <div class="pg-info-ico">🌍</div>
+            <div><strong>Global Availability</strong><span>Serving businesses worldwide with smart timezone scheduling</span></div>
+          </div>
+        </div>
+
+        <form class="pg-form" id="contactForm">
+          <div class="pg-form-2">
+            <div class="pg-field"><label>Full Name *</label><input name="name" required placeholder="Your name" /></div>
+            <div class="pg-field"><label>Email Address *</label><input type="email" name="email" required placeholder="you@company.com" /></div>
+          </div>
+          <div class="pg-form-2">
+            <div class="pg-field"><label>Phone Number</label><input type="tel" name="phone" placeholder="+91 98765 43210" /></div>
+            <div class="pg-field">
+              <label>Topic</label>
+              <select name="topic">
+                <option value="General Inquiry">General Inquiry</option>
+                <option value="Website Embed Help">Website Embed Help</option>
+                <option value="SMTP & Calendar Invites">SMTP &amp; Calendar Invites</option>
+                <option value="Privacy / Data Request">Privacy / Data Request</option>
+                <option value="Bug Report / Feature Idea">Bug Report / Feature Idea</option>
+              </select>
+            </div>
+          </div>
+          <div class="pg-field"><label>Message *</label><textarea name="message" rows="5" required placeholder="Tell us how we can help…"></textarea></div>
+          <div class="pg-msg" id="contactMsg"></div>
+          <button type="submit" class="pg-btn pg-btn-primary" id="contactSubmitBtn" style="padding:13px 22px;width:fit-content;">Send Message →</button>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <footer class="pg-footer">
+    <div class="pg-container pg-footer-inner">
+      <div class="pg-brand">
+        <img src="/assets/icons/brand-3d.jpg" alt="" style="width:28px;height:28px;" />
+        <span class="pg-wordmark" style="font-size:12px;">Let<span>ME</span>Book</span>
+      </div>
+      <div class="pg-footer-links">
+        <a href="/">Home</a>
+        <a href="/about">About</a>
+        <a href="/contact">Contact</a>
+        <a href="/privacy">Privacy Policy</a>
+        <a href="/app">Studio</a>
+      </div>
+      <span>© 2026 LetMEBook</span>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const form = document.getElementById('contactForm');
+      const msgBox = document.getElementById('contactMsg');
+      const btn = document.getElementById('contactSubmitBtn');
+      const apiBase = (location.hostname === 'localhost' || location.hostname === '127.0.0.1')
+        ? ''
+        : 'https://letmebook-api.onrender.com';
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        btn.disabled = true;
+        btn.textContent = 'Sending…';
+        msgBox.className = 'pg-msg';
+        const payload = {};
+        new FormData(form).forEach((v, k) => { payload[k] = v; });
+
+        try {
+          const res = await fetch(`${apiBase}/api/contact`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Could not send message.');
+          msgBox.className = 'pg-msg ok';
+          msgBox.textContent = 'Message sent! Thanks for reaching out — we will reply shortly.';
+          form.reset();
+        } catch (err) {
+          msgBox.className = 'pg-msg err';
+          msgBox.textContent = err.message;
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Send Message →';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

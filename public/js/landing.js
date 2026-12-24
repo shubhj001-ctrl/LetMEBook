@@ -348,7 +348,48 @@
   modalBackdrop?.addEventListener('click', (e) => { if (e.target === modalBackdrop) closeAuthModal(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAuthModal(); });
 
-  // 7. Wire Real Register & Login Form Submissions
+  // 7. Password Show/Hide + Live Password Strength Checklist
+  document.querySelectorAll('.lp-pw-toggle').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const inp = btn.parentElement.querySelector('input');
+      if (!inp) return;
+      const isPw = inp.type === 'password';
+      inp.type = isPw ? 'text' : 'password';
+      btn.style.opacity = isPw ? '1' : '0.6';
+    });
+  });
+
+  function checkPwRules(pw, confirmPw) {
+    return {
+      len: pw.length >= 8,
+      upper: /[A-Z]/.test(pw),
+      lower: /[a-z]/.test(pw),
+      num: /[0-9]/.test(pw),
+      sym: /[^A-Za-z0-9]/.test(pw),
+      match: pw.length > 0 && confirmPw.length > 0 && pw === confirmPw
+    };
+  }
+
+  ['inline', 'modal'].forEach(group => {
+    const pwEl = document.querySelector(`[data-pw-source="${group}"]`);
+    const cfEl = document.querySelector(`[data-pw-confirm="${group}"]`);
+    const rulesBox = document.querySelector(`[data-pw-rules="${group}"]`);
+    if (!pwEl || !cfEl || !rulesBox) return;
+
+    const syncRules = () => {
+      const status = checkPwRules(pwEl.value, cfEl.value);
+      Object.entries(status).forEach(([key, ok]) => {
+        const pill = rulesBox.querySelector(`[data-rule="${key}"]`);
+        if (!pill) return;
+        pill.classList.toggle('met', ok);
+        pill.classList.toggle('bad', key === 'match' && cfEl.value.length > 0 && !ok);
+      });
+    };
+    pwEl.addEventListener('input', syncRules);
+    cfEl.addEventListener('input', syncRules);
+  });
+
+  // 8. Wire Real Register & Login Form Submissions
   function bindAuthForm(formId, endpoint, msgKey) {
     const form = document.getElementById(formId);
     if (!form) return;
@@ -357,13 +398,44 @@
       const msgEl = form.querySelector(`[data-msg="${msgKey}"]`);
       const btn = form.querySelector('button[type="submit"]');
       const orig = btn.textContent;
-      btn.disabled = true;
-      btn.textContent = endpoint.includes('register') ? 'Creating account…' : 'Signing in…';
       if (msgEl) { msgEl.textContent = ''; msgEl.className = 'lp-auth-msg'; }
 
       const fd = new FormData(form);
       const payload = {};
       fd.forEach((v, k) => { payload[k] = v; });
+
+      // Client-side validation for registration
+      if (endpoint.includes('register')) {
+        if (!String(payload.name || '').trim()) {
+          msgEl.className = 'lp-auth-msg err';
+          msgEl.textContent = 'Full name is required.';
+          return;
+        }
+        if (!String(payload.email || '').trim().includes('@')) {
+          msgEl.className = 'lp-auth-msg err';
+          msgEl.textContent = 'Please enter a valid email address.';
+          return;
+        }
+        if (!String(payload.phone || '').trim()) {
+          msgEl.className = 'lp-auth-msg err';
+          msgEl.textContent = 'Phone number is required.';
+          return;
+        }
+        const r = checkPwRules(String(payload.password || ''), String(payload.confirmPassword || ''));
+        if (!r.len || !r.upper || !r.lower || !r.num || !r.sym) {
+          msgEl.className = 'lp-auth-msg err';
+          msgEl.textContent = 'Password needs 8+ chars with uppercase, lowercase, number & special symbol.';
+          return;
+        }
+        if (!r.match) {
+          msgEl.className = 'lp-auth-msg err';
+          msgEl.textContent = 'Passwords do not match.';
+          return;
+        }
+      }
+
+      btn.disabled = true;
+      btn.textContent = endpoint.includes('register') ? 'Creating account…' : 'Signing in…';
 
       const apiBase = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
         ? ''

@@ -637,7 +637,15 @@ function sendJsonWithCookie(res, status, data, cookieHeader, req) {
 }
 
 function publicUser(u) {
-  return { id: u.id, name: u.name, email: u.email, businessName: u.businessName || '', createdAt: u.createdAt };
+  return {
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    phone: u.phone || '',
+    dob: u.dob || '',
+    businessName: u.businessName || '',
+    createdAt: u.createdAt
+  };
 }
 
 async function handleApi(req, res, urlObj) {
@@ -661,6 +669,31 @@ async function handleApi(req, res, urlObj) {
   }
 
   try {
+    // Public Contact Us form submission
+    if (pathname === '/api/contact' && method === 'POST') {
+      const body = await readJsonBody(req);
+      const name = String(body.name || '').trim();
+      const email = String(body.email || '').trim();
+      const message = String(body.message || '').trim();
+      if (!name || !email || !email.includes('@') || !message) {
+        return sendError(res, 400, 'Name, valid email, and message are required.');
+      }
+      if (!Array.isArray(db.contactMessages)) db.contactMessages = [];
+      const entry = {
+        id: `msg-${crypto.randomBytes(4).toString('hex')}`,
+        name,
+        email,
+        phone: String(body.phone || '').trim(),
+        topic: String(body.topic || 'General Inquiry').trim(),
+        message,
+        createdAt: new Date().toISOString()
+      };
+      db.contactMessages.unshift(entry);
+      if (db.contactMessages.length > 500) db.contactMessages.length = 500;
+      saveDb(db);
+      return sendJson(res, 201, { ok: true, id: entry.id });
+    }
+
     if (pathname === '/api/health' && method === 'GET') {
       return sendJson(res, 200, { ok: true, service: 'LetMEBook API', version: '2.0.0', timestamp: new Date().toISOString() });
     }
@@ -676,12 +709,22 @@ async function handleApi(req, res, urlObj) {
       const body = await readJsonBody(req);
       const name = String(body.name || '').trim();
       const email = String(body.email || '').trim().toLowerCase();
+      const phone = String(body.phone || '').trim();
+      const dob = String(body.dob || '').trim();
       const password = String(body.password || '');
+      const confirmPassword = body.confirmPassword !== undefined ? String(body.confirmPassword) : password;
       const businessName = String(body.businessName || '').trim();
 
       if (!name) return sendError(res, 400, 'Full name is required.');
       if (!email || !email.includes('@')) return sendError(res, 400, 'A valid email address is required.');
-      if (password.length < 6) return sendError(res, 400, 'Password must be at least 6 characters.');
+      if (!phone) return sendError(res, 400, 'Phone number is required.');
+      if (password.length < 8) return sendError(res, 400, 'Password must be at least 8 characters long.');
+      if (!/[A-Z]/.test(password)) return sendError(res, 400, 'Password must include at least one uppercase letter.');
+      if (!/[a-z]/.test(password)) return sendError(res, 400, 'Password must include at least one lowercase letter.');
+      if (!/[0-9]/.test(password)) return sendError(res, 400, 'Password must include at least one number.');
+      if (!/[^A-Za-z0-9]/.test(password)) return sendError(res, 400, 'Password must include at least one special symbol.');
+      if (password !== confirmPassword) return sendError(res, 400, 'Passwords do not match.');
+
       if (!Array.isArray(db.users)) db.users = [];
       if (db.users.some(u => u.email === email)) {
         return sendError(res, 409, 'An account with this email already exists. Please log in instead.');
@@ -691,6 +734,8 @@ async function handleApi(req, res, urlObj) {
         id: `usr-${crypto.randomBytes(4).toString('hex')}`,
         name,
         email,
+        phone,
+        dob,
         businessName,
         passwordHash: hashPassword(password),
         createdAt: new Date().toISOString()
@@ -712,7 +757,7 @@ async function handleApi(req, res, urlObj) {
           category: tpl.id,
           ownerName: name,
           ownerEmail: email,
-          phone: '',
+          phone,
           website: '',
           tagline: `Book an appointment with ${businessName}`,
           brandColor: '#4f46e5',
@@ -728,7 +773,7 @@ async function handleApi(req, res, urlObj) {
           services: [{ id: `srv-${crypto.randomBytes(3).toString('hex')}`, name: 'General Appointment', durationMin: 30, bufferBeforeMin: 0, bufferAfterMin: 5, price: 0, color: '#4f46e5', mode: 'in_person', description: '', staffIds: [] }],
           staff: [{ id: `st-${crypto.randomBytes(3).toString('hex')}`, name, role: 'Owner', color: '#4f46e5', active: true }],
           intakeFields: [],
-          notifications: defaultNotifications(email, ''),
+          notifications: defaultNotifications(email, phone),
           createdAt: new Date().toISOString()
         };
         db.businesses.push(createdBiz);
@@ -1692,6 +1737,15 @@ const server = http.createServer((req, res) => {
   }
   if (pathname.startsWith('/book/') || pathname === '/book') {
     return serveFile(res, path.join(PUBLIC_DIR, 'book.html'));
+  }
+  if (pathname === '/about' || pathname === '/about/') {
+    return serveFile(res, path.join(PUBLIC_DIR, 'about.html'));
+  }
+  if (pathname === '/privacy' || pathname === '/privacy/' || pathname === '/privacy-policy' || pathname === '/privacy-policy/') {
+    return serveFile(res, path.join(PUBLIC_DIR, 'privacy.html'));
+  }
+  if (pathname === '/contact' || pathname === '/contact/' || pathname === '/contact-us' || pathname === '/contact-us/') {
+    return serveFile(res, path.join(PUBLIC_DIR, 'contact.html'));
   }
   if (pathname === '/demo-site' || pathname === '/demo-site/') {
     return serveFile(res, path.join(PUBLIC_DIR, 'demo-site.html'));

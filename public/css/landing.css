@@ -628,6 +628,38 @@ body {
 .lp-auth-msg.err { color: #dc2626; }
 .lp-auth-msg.ok { color: #059669; }
 
+/* Upgraded Register / Login Pro Layout */
+.lp-auth-pro { padding: 30px; }
+.lp-modal-wide { max-width: 540px; width: 95vw; max-height: 92vh; overflow-y: auto; }
+.lp-form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+.lp-field label em { color: #e11d48; font-style: normal; }
+.lp-pw-wrap { position: relative; display: flex; align-items: center; }
+.lp-pw-wrap input { padding-right: 38px; }
+.lp-pw-toggle {
+  position: absolute; right: 8px; border: 0; background: transparent;
+  cursor: pointer; font-size: 14px; opacity: 0.6; padding: 4px; line-height: 1;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.lp-pw-toggle:hover { opacity: 1; transform: scale(1.1); }
+.lp-pw-rules {
+  display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px;
+}
+.lp-pw-rules span {
+  font-size: 11px; font-weight: 600; padding: 4px 9px; border-radius: 999px;
+  background: #f1f5f9; color: #64748b; border: 1px solid #e2e8f0;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.2s var(--ease-pop);
+}
+.lp-pw-rules span.met {
+  background: #ecfdf5; color: #047857; border-color: #a7f3d0; transform: scale(1.03);
+}
+.lp-pw-rules span.met::before { content: "✓ "; font-weight: 800; }
+.lp-pw-rules span.bad {
+  background: #fef2f2; color: #b91c1c; border-color: #fecaca;
+}
+@media (max-width: 560px) {
+  .lp-form-grid-2 { grid-template-columns: 1fr; }
+}
+
 /* Modal */
 .lp-modal-backdrop {
   position: fixed; inset: 0; z-index: 100;

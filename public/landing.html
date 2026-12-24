@@ -271,25 +271,60 @@
       </div>
 
       <!-- Inline Login / Register Glass Card -->
-      <div class="lp-auth-card reveal-up" id="inlineAuthCard">
+      <div class="lp-auth-card lp-auth-pro reveal-up" id="inlineAuthCard">
         <div class="lp-auth-tabs">
           <div class="lp-auth-glider" id="inlineGlider"></div>
-          <button type="button" class="lp-auth-tab active" data-inline-tab="register">Register</button>
+          <button type="button" class="lp-auth-tab active" data-inline-tab="register">Create Account</button>
           <button type="button" class="lp-auth-tab" data-inline-tab="login">Log In</button>
         </div>
 
-        <form class="lp-auth-form" id="inlineRegisterForm">
-          <div class="lp-field"><label>Full Name *</label><input name="name" required placeholder="Alex Morgan" /></div>
-          <div class="lp-field"><label>Business Name</label><input name="businessName" placeholder="e.g. Harbor Studio" /></div>
-          <div class="lp-field"><label>Work Email *</label><input type="email" name="email" required placeholder="you@company.com" /></div>
-          <div class="lp-field"><label>Password *</label><input type="password" name="password" required minlength="6" placeholder="At least 6 characters" /></div>
+        <form class="lp-auth-form" id="inlineRegisterForm" novalidate>
+          <div class="lp-form-grid-2">
+            <div class="lp-field"><label>Full Name <em>*</em></label><input name="name" required placeholder="Alex Morgan" autocomplete="name" /></div>
+            <div class="lp-field"><label>Business Name</label><input name="businessName" placeholder="Harbor Studio" autocomplete="organization" /></div>
+          </div>
+          <div class="lp-form-grid-2">
+            <div class="lp-field"><label>Work Email <em>*</em></label><input type="email" name="email" required placeholder="you@company.com" autocomplete="email" /></div>
+            <div class="lp-field"><label>Phone Number <em>*</em></label><input type="tel" name="phone" required placeholder="+91 98765 43210" autocomplete="tel" /></div>
+          </div>
+          <div class="lp-field"><label>Date of Birth</label><input type="date" name="dob" autocomplete="bday" /></div>
+          <div class="lp-form-grid-2">
+            <div class="lp-field">
+              <label>Password <em>*</em></label>
+              <div class="lp-pw-wrap">
+                <input type="password" name="password" required placeholder="Create password" autocomplete="new-password" data-pw-source="inline" />
+                <button type="button" class="lp-pw-toggle" aria-label="Toggle password visibility">👁</button>
+              </div>
+            </div>
+            <div class="lp-field">
+              <label>Confirm Password <em>*</em></label>
+              <div class="lp-pw-wrap">
+                <input type="password" name="confirmPassword" required placeholder="Re-enter password" autocomplete="new-password" data-pw-confirm="inline" />
+                <button type="button" class="lp-pw-toggle" aria-label="Toggle password visibility">👁</button>
+              </div>
+            </div>
+          </div>
+          <div class="lp-pw-rules" data-pw-rules="inline">
+            <span data-rule="len">8+ chars</span>
+            <span data-rule="upper">1 uppercase</span>
+            <span data-rule="lower">1 lowercase</span>
+            <span data-rule="num">1 number</span>
+            <span data-rule="sym">1 symbol</span>
+            <span data-rule="match">Matches</span>
+          </div>
           <div class="lp-auth-msg" data-msg="register"></div>
           <button type="submit" class="lp-btn lp-btn-glow lp-full">Create Account &amp; Open Studio →</button>
         </form>
 
         <form class="lp-auth-form hidden" id="inlineLoginForm">
-          <div class="lp-field"><label>Email Address *</label><input type="email" name="email" required placeholder="you@company.com" /></div>
-          <div class="lp-field"><label>Password *</label><input type="password" name="password" required placeholder="Your password" /></div>
+          <div class="lp-field"><label>Email Address <em>*</em></label><input type="email" name="email" required placeholder="you@company.com" autocomplete="email" /></div>
+          <div class="lp-field">
+            <label>Password <em>*</em></label>
+            <div class="lp-pw-wrap">
+              <input type="password" name="password" required placeholder="Enter your password" autocomplete="current-password" />
+              <button type="button" class="lp-pw-toggle" aria-label="Toggle password visibility">👁</button>
+            </div>
+          </div>
           <div class="lp-auth-msg" data-msg="login"></div>
           <button type="submit" class="lp-btn lp-btn-glow lp-full">Log In to LetMEBook →</button>
         </form>
@@ -305,10 +340,11 @@
         <span class="lp-wordmark" style="font-size:13px;">Let<span>ME</span>Book</span>
       </div>
       <div class="lp-footer-links">
+        <a href="/about">About</a>
+        <a href="/contact">Contact Us</a>
+        <a href="/privacy">Privacy Policy</a>
         <a href="/app">Open Studio</a>
         <a href="/demo-site">Live Demo Site</a>
-        <a href="#how-it-works">How It Works</a>
-        <a href="#features">Features</a>
       </div>
       <span class="lp-copy">© 2026 LetMEBook · Built for effortless scheduling</span>
     </div>
@@ -316,29 +352,64 @@
 
   <!-- Auth Popup Modal (triggered from Navbar & Hero CTAs) -->
   <div class="lp-modal-backdrop hidden" id="authModalBackdrop">
-    <div class="lp-modal-card" role="dialog" aria-modal="true" aria-label="Account Access">
+    <div class="lp-modal-card lp-modal-wide" role="dialog" aria-modal="true" aria-label="Account Access">
       <button type="button" class="lp-modal-close" id="authModalClose" aria-label="Close">&times;</button>
-      <div style="text-align:center;margin-bottom:16px;">
-        <img src="/assets/icons/brand-3d.jpg" alt="" style="width:52px;height:52px;border-radius:14px;box-shadow:0 10px 24px rgba(79,70,229,0.28);" />
+      <div style="text-align:center;margin-bottom:14px;">
+        <img src="/assets/icons/brand-3d.jpg" alt="" style="width:48px;height:48px;border-radius:14px;box-shadow:0 10px 24px rgba(79,70,229,0.28);" />
       </div>
       <div class="lp-auth-tabs dark-bg">
         <div class="lp-auth-glider" id="modalGlider"></div>
-        <button type="button" class="lp-auth-tab active" data-modal-tab="register">Register</button>
+        <button type="button" class="lp-auth-tab active" data-modal-tab="register">Create Account</button>
         <button type="button" class="lp-auth-tab" data-modal-tab="login">Log In</button>
       </div>
 
-      <form class="lp-auth-form" id="modalRegisterForm">
-        <div class="lp-field"><label>Full Name *</label><input name="name" required placeholder="Alex Morgan" /></div>
-        <div class="lp-field"><label>Business Name</label><input name="businessName" placeholder="e.g. Harbor Studio" /></div>
-        <div class="lp-field"><label>Work Email *</label><input type="email" name="email" required placeholder="you@company.com" /></div>
-        <div class="lp-field"><label>Password *</label><input type="password" name="password" required minlength="6" placeholder="At least 6 characters" /></div>
+      <form class="lp-auth-form" id="modalRegisterForm" novalidate>
+        <div class="lp-form-grid-2">
+          <div class="lp-field"><label>Full Name <em>*</em></label><input name="name" required placeholder="Alex Morgan" autocomplete="name" /></div>
+          <div class="lp-field"><label>Business Name</label><input name="businessName" placeholder="Harbor Studio" autocomplete="organization" /></div>
+        </div>
+        <div class="lp-form-grid-2">
+          <div class="lp-field"><label>Work Email <em>*</em></label><input type="email" name="email" required placeholder="you@company.com" autocomplete="email" /></div>
+          <div class="lp-field"><label>Phone Number <em>*</em></label><input type="tel" name="phone" required placeholder="+91 98765 43210" autocomplete="tel" /></div>
+        </div>
+        <div class="lp-field"><label>Date of Birth</label><input type="date" name="dob" autocomplete="bday" /></div>
+        <div class="lp-form-grid-2">
+          <div class="lp-field">
+            <label>Password <em>*</em></label>
+            <div class="lp-pw-wrap">
+              <input type="password" name="password" required placeholder="Create password" autocomplete="new-password" data-pw-source="modal" />
+              <button type="button" class="lp-pw-toggle" aria-label="Toggle password visibility">👁</button>
+            </div>
+          </div>
+          <div class="lp-field">
+            <label>Confirm Password <em>*</em></label>
+            <div class="lp-pw-wrap">
+              <input type="password" name="confirmPassword" required placeholder="Re-enter password" autocomplete="new-password" data-pw-confirm="modal" />
+              <button type="button" class="lp-pw-toggle" aria-label="Toggle password visibility">👁</button>
+            </div>
+          </div>
+        </div>
+        <div class="lp-pw-rules" data-pw-rules="modal">
+          <span data-rule="len">8+ chars</span>
+          <span data-rule="upper">1 uppercase</span>
+          <span data-rule="lower">1 lowercase</span>
+          <span data-rule="num">1 number</span>
+          <span data-rule="sym">1 symbol</span>
+          <span data-rule="match">Matches</span>
+        </div>
         <div class="lp-auth-msg" data-msg="m-register"></div>
         <button type="submit" class="lp-btn lp-btn-glow lp-full">Create Account →</button>
       </form>
 
       <form class="lp-auth-form hidden" id="modalLoginForm">
-        <div class="lp-field"><label>Email Address *</label><input type="email" name="email" required placeholder="you@company.com" /></div>
-        <div class="lp-field"><label>Password *</label><input type="password" name="password" required placeholder="Your password" /></div>
+        <div class="lp-field"><label>Email Address <em>*</em></label><input type="email" name="email" required placeholder="you@company.com" autocomplete="email" /></div>
+        <div class="lp-field">
+          <label>Password <em>*</em></label>
+          <div class="lp-pw-wrap">
+            <input type="password" name="password" required placeholder="Enter your password" autocomplete="current-password" />
+            <button type="button" class="lp-pw-toggle" aria-label="Toggle password visibility">👁</button>
+          </div>
+        </div>
         <div class="lp-auth-msg" data-msg="m-login"></div>
         <button type="submit" class="lp-btn lp-btn-glow lp-full">Log In →</button>
       </form>
