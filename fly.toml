@@ -1,3 +1,4 @@
+app = 'letmebook'
 primary_region = 'sin'
 
 [build]
